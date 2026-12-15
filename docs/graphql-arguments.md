@@ -58,7 +58,8 @@ A presence rule such as `#[Required]` on that parameter leaves the inferred `som
 omitted argument is refused.
 
 `#[Arg(rules:)]` and validation attributes on the same parameter **both apply**; they merge rather
-than one replacing the other.
+than one replacing the other. A presence rule in `#[Arg(rules:)]` also leaves the inferred `sometimes`
+out, unless those rules hold a `sometimes` of their own.
 
 ## Writing your own rules provider
 

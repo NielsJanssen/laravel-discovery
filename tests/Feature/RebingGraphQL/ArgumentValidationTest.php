@@ -51,6 +51,46 @@ describe('validation attributes on action parameters', function () {
     });
 });
 
+describe('#[Arg(rules:)] with a presence rule on an optional parameter', function () {
+    it('refuses an omitted argument', function () {
+        $this->postJson('/graphql', ['query' => '{ argRequiredHello }'])
+            ->assertOk()
+            ->assertJsonPath('errors.0.extensions.validation.name.0', 'The name field is required.');
+
+        $this->postJson('/graphql', ['query' => '{ argRequiredHello(name: "Niels") }'])
+            ->assertOk()
+            ->assertJsonPath('data.argRequiredHello', 'hi, Niels');
+    });
+
+    it('refuses an omitted argument when a closure resolves to required', function () {
+        config(['testing.arg_rules' => ['required']]);
+
+        $this->postJson('/graphql', ['query' => '{ argConfiguredHello }'])
+            ->assertOk()
+            ->assertJsonPath('errors.0.extensions.validation.name.0', 'The name field is required.');
+    });
+
+    it('accepts an omitted argument when a closure resolves to nullable', function () {
+        config(['testing.arg_rules' => ['nullable']]);
+
+        $this->postJson('/graphql', ['query' => '{ argConfiguredHello }'])
+            ->assertOk()
+            ->assertJsonPath('data.argConfiguredHello', 'hi, nobody');
+    });
+
+    it('keeps a sometimes written in #[Arg(rules:)]', function () {
+        $this->postJson('/graphql', ['query' => '{ argSometimesHello }'])
+            ->assertOk()
+            ->assertJsonPath('data.argSometimesHello', 'hi, nobody');
+    });
+
+    it('keeps an explicit #[Sometimes]', function () {
+        $this->postJson('/graphql', ['query' => '{ explicitSometimesArgHello }'])
+            ->assertOk()
+            ->assertJsonPath('data.explicitSometimesArgHello', 'hi, nobody');
+    });
+});
+
 describe('error keys under a renamed arg', function () {
     it('reports rules under the GraphQL arg name when #[Arg] renames the parameter', function () {
         $this->postJson('/graphql', ['query' => '{ renamedHello(nickname: "ab") }'])

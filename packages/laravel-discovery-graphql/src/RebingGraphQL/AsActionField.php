@@ -313,8 +313,9 @@ trait AsActionField
     public function getRules(array $arguments = []): array
     {
         $rules = parent::getRules($arguments);
+        $contributed = $this->argumentRules($arguments);
 
-        return $this->argumentRules($arguments)->appendTo($rules);
+        return $contributed->settle($contributed->appendTo($rules), $rules);
     }
 
     /** The record a bound parameter takes: the one authorize() already found, or a lookup of its own. */
