@@ -83,6 +83,10 @@ type Query {
   renamedHello(nickname: String!): String!
   messageHello(name: String!): String!
   optionalHello(name: String): String!
+  argRequiredHello(name: String): String!
+  argConfiguredHello(name: String): String!
+  argSometimesHello(name: String): String!
+  explicitSometimesArgHello(name: String): String!
   notifyAll(recipients: [String!]): [String!]!
   add(a: Int, b: Int): Int!
   paginatedBooks(page: Int = 1, limit: Int = 20, sortBy: String, sortDirection: String = "asc"): BookPagination!

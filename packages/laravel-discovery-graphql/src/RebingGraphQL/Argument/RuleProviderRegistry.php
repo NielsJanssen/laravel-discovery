@@ -26,6 +26,7 @@ final class RuleProviderRegistry
     {
         $rules = [];
         $messages = [];
+        $settles = [];
 
         foreach ($this->providers as $provider) {
             $set = $provider->rulesFor($action, $args);
@@ -33,6 +34,10 @@ final class RuleProviderRegistry
             $rules = $set->appendTo($rules);
 
             $messages = [...$messages, ...$set->messages];
+
+            if ($set->settle !== null) {
+                $settles[] = $set->settle;
+            }
         }
 
         foreach ($action->parameters->flattenedInputs as $flattened) {
@@ -48,7 +53,13 @@ final class RuleProviderRegistry
             }
         }
 
-        return new ArgumentRules($rules, $messages);
+        return new ArgumentRules($rules, $messages, $settles === [] ? null : static function (array $merged, array $own) use ($settles): array {
+            foreach ($settles as $settle) {
+                $merged = $settle($merged, $own);
+            }
+
+            return $merged;
+        });
     }
 
     /**

@@ -6,6 +6,7 @@ namespace NielsJanssen\Laravel\Discovery\RebingGraphQL\Argument;
 
 use NielsJanssen\Laravel\Discovery\RebingGraphQL\DiscoveredAction;
 use NielsJanssen\Laravel\Validation\CompiledRules;
+use NielsJanssen\Laravel\Validation\PresenceRules;
 use NielsJanssen\Laravel\Validation\RuleCompiler;
 
 /**
@@ -28,10 +29,16 @@ final class LaravelValidationRules implements InputRuleProvider, RuleProvider
     {
         $rules = [];
         $messages = [];
+        $inferredSometimes = [];
 
         // The action's own parameters, whose plan is keyed by parameter name. The `Class::method`
         // string is the name a cached plan is stored under, so no reflection is needed per request.
-        $this->collect($this->compiler->forValues($action->class . '::' . $action->method, $action->toParameters($args)), $action, $rules, $messages);
+        $compiled = $this->compiler->forValues($action->class . '::' . $action->method, $action->toParameters($args));
+        $this->collect($compiled, $action, $rules, $messages);
+
+        foreach ($compiled->inferredSometimes as $path) {
+            $inferredSometimes[] = $action->toArgPath($path);
+        }
 
         // Hydrated value objects: their properties are named after the flat args that feed them
         // (Pagination's $page/$limit against #[Paginated]'s page/limit args), so their rules key
@@ -40,7 +47,7 @@ final class LaravelValidationRules implements InputRuleProvider, RuleProvider
             $this->collect($this->compiler->forValues($valueObjectClass, $args), $action, $rules, $messages);
         }
 
-        return new ArgumentRules($rules, $messages);
+        return new ArgumentRules($rules, $messages, $inferredSometimes === [] ? null : static fn(array $merged, array $own): array => self::yieldSometimes($merged, $own, $inferredSometimes));
     }
 
     public function rulesForInput(string $class, array $values): ArgumentRules
@@ -64,6 +71,36 @@ final class LaravelValidationRules implements InputRuleProvider, RuleProvider
         );
 
         return new ArgumentRules($rules, $messages);
+    }
+
+    /**
+     * The compiler kept these `sometimes` because the parameter's own attributes require no presence, but
+     * an #[Arg(rules:)] on it may, and Laravel would skip that rule for an absent key.
+     *
+     * @param  array<string, mixed>  $merged
+     * @param  array<string, mixed>  $own
+     * @param  list<string>  $inferredSometimes
+     * @return array<string, mixed>
+     */
+    private static function yieldSometimes(array $merged, array $own, array $inferredSometimes): array
+    {
+        foreach ($inferredSometimes as $path) {
+            $ownRules = ArgumentRules::normalise($own[$path] ?? []);
+
+            if (in_array('sometimes', $ownRules, true) || ! PresenceRules::contain($ownRules)) {
+                continue;
+            }
+
+            $pathRules = ArgumentRules::normalise($merged[$path] ?? []);
+            $at = array_search('sometimes', $pathRules, true);
+
+            if ($at !== false) {
+                array_splice($pathRules, $at, 1);
+                $merged[$path] = $pathRules;
+            }
+        }
+
+        return $merged;
     }
 
     /**
