@@ -10,9 +10,10 @@ use Tempest\Reflection\ParameterReflector;
 use Tempest\Reflection\PropertyReflector;
 
 /**
- * A parameter with a default value may simply be left out by the caller, so its key can be
- * missing from the data. That is `sometimes`, not `nullable` — a defaulted `string $name` still
- * must not be null when it *is* given.
+ * A parameter with a default value or a nullable type may be left out by the caller, so its key
+ * can be missing from the data. That is `sometimes`, not `nullable` — a defaulted `string $name`
+ * still must not be null when it *is* given. The RuleCompiler leaves it out again when the
+ * parameter's resolved rules include a presence rule.
  */
 class SometimesInferrer implements RuleInferrer
 {
