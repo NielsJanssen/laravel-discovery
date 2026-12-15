@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace NielsJanssen\Laravel\Validation;
 
 use LogicException;
+use NielsJanssen\Laravel\Validation\Infer\InferredSometimes;
 use NielsJanssen\Laravel\Validation\Infer\RuleInferrer;
+use NielsJanssen\Laravel\Validation\Rule\Sometimes;
 use ReflectionAttribute;
 use Tempest\Reflection\ClassReflector;
 use Tempest\Reflection\MethodReflector;
@@ -168,6 +170,7 @@ final class RuleFinder
 
         $inferred = $rules
             ->reject(fn(ValidationRule $rule): bool => $this->isSuperseded($rule, $declared))
+            ->map(static fn(ValidationRule $rule): ValidationRule => $rule instanceof Sometimes ? new InferredSometimes() : $rule)
             ->values()
             ->all();
 

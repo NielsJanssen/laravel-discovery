@@ -125,10 +125,14 @@ Every opted-in member gets a base rule derived from its declared type, before it
 | `array`, `iterable`| `array`                                      |
 | a backed enum      | `Illuminate\Validation\Rules\Enum` for it    |
 
-On top of that, a nullable type (`?string`) adds `nullable`, and a parameter with a default value adds `sometimes`,
-because the caller may leave it out. A default does not add `nullable`: a defaulted `string $name` still must not be
-null when given. A non-nullable type does not add `required`; add `#[Required]` when you want that. Union and
-intersection types infer nothing, since no single rule fits.
+On top of that, a nullable type (`?string`) adds `nullable`, and a parameter with a default value or a nullable type
+adds `sometimes`, because the caller may leave it out. A default does not add `nullable`: a defaulted `string $name`
+still must not be null when given. A non-nullable type does not add `required`; add `#[Required]` when you want that.
+Union and intersection types infer nothing, since no single rule fits.
+
+A presence rule on such a parameter (`required`, `required_if`, `required_with`, `present`, `accepted`, `declined`, …
+in any form, an implicit rule object, also one a rule object only returns at runtime) leaves the inferred `sometimes` out, so the rule decides whether the key may be
+missing. Laravel would otherwise skip it for an absent key. A `#[Sometimes]` you write yourself always stays.
 
 So `#[Email] public ?string $email` produces `['nullable', 'string', 'email']`, and `#[Min(2)] public string $name`
 produces `['string', 'min:2']`.

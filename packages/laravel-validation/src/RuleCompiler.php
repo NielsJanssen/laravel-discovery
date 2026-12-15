@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NielsJanssen\Laravel\Validation;
 
+use NielsJanssen\Laravel\Validation\Infer\InferredSometimes;
 use ReflectionProperty;
 use Tempest\Reflection\ClassReflector;
 use Tempest\Reflection\MethodReflector;
@@ -62,6 +63,7 @@ final class RuleCompiler
         $data = [];
         $rules = [];
         $messages = [];
+        $inferredSometimes = [];
 
         foreach ($set->members as $member) {
             $path = $prefix === '' ? $member->name : "{$prefix}.{$member->name}";
@@ -72,10 +74,15 @@ final class RuleCompiler
                 $data[$member->name] = $value;
             }
 
-            $memberRules = $this->flatten($member->rules, $root, $path, $value);
+            $keptSometimes = false;
+            $memberRules = $this->flatten($member->rules, $root, $path, $value, $keptSometimes);
 
             if ($memberRules !== []) {
                 $rules[$path] = $memberRules;
+            }
+
+            if ($keptSometimes) {
+                $inferredSometimes[] = $path;
             }
 
             foreach ($member->messages as $suffix => $message) {
@@ -101,6 +108,7 @@ final class RuleCompiler
                 $data[$member->name] = $child->data;
                 $rules += $child->rules;
                 $messages += $child->messages;
+                $inferredSometimes = [...$inferredSometimes, ...$child->inferredSometimes];
             }
 
             if ($member->nesting === Nesting::Each && is_iterable($value)) {
@@ -112,7 +120,7 @@ final class RuleCompiler
             }
         }
 
-        return new CompiledRules($data, $rules, $messages);
+        return new CompiledRules($data, $rules, $messages, $inferredSometimes);
     }
 
     /**
@@ -134,6 +142,7 @@ final class RuleCompiler
         $items = [];
         $rules = [];
         $messages = [];
+        $inferredSometimes = [];
 
         foreach ($value as $key => $item) {
             // Only a hand-rolled Iterator can yield a key no validation path could name.
@@ -180,9 +189,10 @@ final class RuleCompiler
             $items[$key] = $child->data;
             $rules += $child->rules;
             $messages += $child->messages;
+            $inferredSometimes = [...$inferredSometimes, ...$child->inferredSometimes];
         }
 
-        return new CompiledRules($items, $rules, $messages);
+        return new CompiledRules($items, $rules, $messages, $inferredSometimes);
     }
 
     /**
@@ -212,13 +222,29 @@ final class RuleCompiler
      * @param  list<ValidationRule>  $rules
      * @return array<int, mixed>
      */
-    private function flatten(array $rules, mixed $root, string $path, mixed $value): array
+    private function flatten(array $rules, mixed $root, string $path, mixed $value, bool &$keptSometimes = false): array
     {
+        $keptSometimes = false;
         $context = new ValidationContext($root, $path, $value);
         $flat = [];
+        $sometimesAt = null;
 
         foreach ($rules as $rule) {
+            if ($rule instanceof InferredSometimes) {
+                $sometimesAt = count($flat);
+
+                continue;
+            }
+
             $flat = [...$flat, ...$rule->rules($context)];
+        }
+
+        // Laravel skips every rule of an absent key marked `sometimes`, so an inferred one would
+        // stop a presence rule from ever refusing the key. Decided here, once dynamic rules have
+        // resolved, because a rule object may only return `required` at runtime.
+        if ($sometimesAt !== null && ! PresenceRules::contain($flat)) {
+            array_splice($flat, $sometimesAt, 0, ['sometimes']);
+            $keptSometimes = true;
         }
 
         return $flat;

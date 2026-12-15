@@ -48,7 +48,7 @@ readonly class CommandArgumentsDefinition
                 shortcut: $attribute->shortcut ?? [],
                 mode: match (true) {
                     $type->getName() === 'bool' => InputOption::VALUE_NONE,
-                    $parameter->isDefaultValueAvailable() || $default !== null => InputOption::VALUE_OPTIONAL,
+                    $parameter->isDefaultValueAvailable() => InputOption::VALUE_OPTIONAL,
                     default => InputOption::VALUE_REQUIRED,
                 },
                 description: $attribute->description ?? '',

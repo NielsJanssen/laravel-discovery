@@ -52,8 +52,10 @@ Rules are keyed by **GraphQL arg name**, so `#[Arg('nickname')] string $name` re
 as `notify.2` rather than as a failure of the whole list.
 
 Parameter type inference applies as it does anywhere else in that package: a nullable parameter adds
-`nullable`, and a parameter with a **default value adds `sometimes`** — which is what makes an
-omitted optional argument pass rather than fail a rule it was never given a value for.
+`nullable`, and a parameter with a **default value or a nullable type adds `sometimes`** — which is
+what makes an omitted optional argument pass rather than fail a rule it was never given a value for.
+A presence rule such as `#[Required]` on that parameter leaves the inferred `sometimes` out, so an
+omitted argument is refused.
 
 `#[Arg(rules:)]` and validation attributes on the same parameter **both apply**; they merge rather
 than one replacing the other.

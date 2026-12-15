@@ -18,5 +18,8 @@ final readonly class CompiledRules
 
         /** @var array<string, string> */
         public array $messages,
+
+        /** @var list<string> paths whose `sometimes` was inferred, which a presence rule from elsewhere should override */
+        public array $inferredSometimes = [],
     ) {}
 }
