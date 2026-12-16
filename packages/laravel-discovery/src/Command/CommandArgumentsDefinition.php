@@ -15,18 +15,23 @@ use Tempest\Reflection\ParameterReflector;
 readonly class CommandArgumentsDefinition
 {
     public function __construct(
-        /** @var list<InputArgument|InputOption> */
+        /** @var array<string, InputArgument|InputOption> keyed by parameter name */
         private array $arguments = [],
     ) {}
 
     public static function from(MethodReflector $method): self
     {
-        return new self(
-            arguments: array_values(array_filter(array_map(
-                static::parseParameter(...),
-                iterator_to_array($method->getParameters()),
-            ))),
-        );
+        $arguments = [];
+
+        foreach ($method->getParameters() as $parameter) {
+            $argument = self::parseParameter($parameter);
+
+            if ($argument !== null) {
+                $arguments[$parameter->getName()] = $argument;
+            }
+        }
+
+        return new self($arguments);
     }
 
     private static function parseParameter(ParameterReflector $parameter): InputArgument|InputOption|null
@@ -79,10 +84,8 @@ readonly class CommandArgumentsDefinition
 
         $map = [];
 
-        foreach ($this->arguments as $argument) {
-            $name = $argument->getName();
-
-            $map[$name] = $inputValues[$name] ?? null;
+        foreach ($this->arguments as $parameterName => $argument) {
+            $map[$parameterName] = $inputValues[$argument->getName()] ?? null;
         }
 
         return $map;
