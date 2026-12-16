@@ -1,6 +1,13 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [1.1.1] - 2026-12-16
+
+### Bug Fixes
+
+- Pass multi-word command input to its parameter
+- Drop an option default check that is always false
+
 ## [1.1.0] - 2026-10-08
 
 ### Features
