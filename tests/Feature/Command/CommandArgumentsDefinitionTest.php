@@ -12,6 +12,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Tempest\Reflection\ClassReflector;
 use Tests\Fixtures\Command\ArgumentCommand;
 use Tests\Fixtures\Command\ArrayArgumentCommand;
+use Tests\Fixtures\Command\MultiWordCommand;
 use Tests\Fixtures\Command\NamedArgumentCommand;
 use Tests\Fixtures\Command\NamedOptionCommand;
 use Tests\Fixtures\Command\OptionCommand;
@@ -100,7 +101,7 @@ it('uses the name from #[ConsoleOption] over the parameter name', function () {
     expect($definition->hasOption('original-name'))->toBeFalse();
 });
 
-it('resolves input values to an array keyed by the argument name', function () {
+it('resolves input values to an array keyed by the parameter name', function () {
     $method = new ClassReflector(ArgumentCommand::class)->getMethod('run');
     $argsDef = CommandArgumentsDefinition::from($method);
 
@@ -114,5 +115,32 @@ it('resolves input values to an array keyed by the argument name', function () {
     expect($resolved)->toEqualCanonicalizing([
         'count' => 5,
         'name' => 'Alice',
+    ]);
+});
+
+it('defines kebab-case names but keys resolved values by the PHP parameter name', function () {
+    $method = new ClassReflector(MultiWordCommand::class)->getMethod('run');
+    $argsDef = CommandArgumentsDefinition::from($method);
+
+    $inputDefinition = new InputDefinition();
+    $argsDef->define($inputDefinition);
+
+    expect($inputDefinition->hasArgument('store-name'))->toBeTrue()
+        ->and($inputDefinition->hasArgument('region-code'))->toBeTrue()
+        ->and($inputDefinition->hasOption('dry-run'))->toBeTrue()
+        ->and($inputDefinition->hasOption('batch-size'))->toBeTrue();
+
+    $input = new ArrayInput([
+        'store-name'   => 'acme',
+        'region-code'  => 'nl',
+        '--dry-run'    => true,
+        '--batch-size' => '50',
+    ], $inputDefinition);
+
+    expect($argsDef->resolveInput($input))->toBe([
+        'storeName' => 'acme',
+        'region'    => 'nl',
+        'dryRun'    => true,
+        'size'      => '50',
     ]);
 });

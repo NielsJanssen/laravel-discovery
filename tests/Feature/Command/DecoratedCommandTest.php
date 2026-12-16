@@ -17,6 +17,7 @@ use Tests\Fixtures\Command\InvokableCommand;
 use Tests\Fixtures\Command\MiddlewareCommand;
 use Tests\Fixtures\Command\MiddlewareLog;
 use Tests\Fixtures\Command\MultiMiddlewareCommand;
+use Tests\Fixtures\Command\MultiWordCommand;
 use Tests\Fixtures\Command\OptionCommand;
 use Tests\Fixtures\Command\OptionMiddlewareCommand;
 use Tests\Fixtures\Command\RecordingMiddleware;
@@ -129,6 +130,25 @@ it('injects argument values into the command method', function () {
     runDecoratedCommand($command, ['name' => 'Alice']);
 
     expect(CapturingCommand::$capturedName)->toBe('Alice');
+});
+
+it('injects multi-word argument and option values into their camelCase parameters', function () {
+    MultiWordCommand::$captured = [];
+
+    $command = decorateMethod(MultiWordCommand::class, 'run');
+    runDecoratedCommand($command, [
+        'store-name'   => 'acme',
+        'region-code'  => 'nl',
+        '--dry-run'    => true,
+        '--batch-size' => '50',
+    ]);
+
+    expect(MultiWordCommand::$captured)->toBe([
+        'storeName' => 'acme',
+        'region'    => 'nl',
+        'dryRun'    => true,
+        'size'      => '50',
+    ]);
 });
 
 it('auto-discovers and registers workbench commands via the service provider', function () {
